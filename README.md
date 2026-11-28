@@ -61,7 +61,7 @@ items[0].name
 Supported operators:
 
 ```text
-== != < <= > >= && || ?? ! + - * / % ? : ?. in not in
+== != < <= > >= && || ?? ! + - ** * / % ? : ?. in not in
 ```
 
 Conditional expressions choose between two values:

@@ -154,3 +154,11 @@ test('optional chaining', () => {
   assert.equal(evalExpr('items?.[0]?.name', { items: [{ name: 'Ada' }] }), 'Ada');
   assert.equal(evalExpr('items?.[0]?.name', {}), undefined);
 });
+
+test('exponentiation operator', () => {
+  assert.equal(evalExpr('2 ** 3', {}), 8);
+  assert.equal(evalExpr('2 ** 3 ** 2', {}), 512);
+  assert.equal(evalExpr('2 * 3 ** 2', {}), 18);
+  assert.equal(evalExpr('-2 ** 2', {}), -4);
+  assert.equal(evalExpr('2 ** -1', {}), 0.5);
+});

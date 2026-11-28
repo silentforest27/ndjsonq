@@ -172,7 +172,21 @@ class Parser {
       this.advance();
       return { type: 'pos', operand: this.unary() };
     }
-    return this.primary();
+    return this.power();
+  }
+
+  power() {
+    const base = this.primary();
+    if (this.current.type === 'op' && this.current.value === '**') {
+      this.advance();
+      const exponent = this.unary();
+      return {
+        type: 'call',
+        name: 'pow',
+        args: [base, exponent]
+      };
+    }
+    return base;
   }
 
   primary() {

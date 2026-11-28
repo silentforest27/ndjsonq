@@ -131,6 +131,11 @@ function tokenize(input) {
       i += 2;
       continue;
     }
+    if (two === '**') {
+      tokens.push({ type: 'op', value: '**' });
+      i += 2;
+      continue;
+    }
     if (['==', '!=', '<=', '>=', '&&', '||'].includes(two)) {
       tokens.push({ type: 'op', value: two });
       i += 2;
