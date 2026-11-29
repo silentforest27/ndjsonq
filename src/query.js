@@ -18,6 +18,8 @@ Options:
   --limit N         Maximum number of matching records to output
   --offset N        Number of matching records to skip
   --skip N          Alias for --offset
+  --array           Output matching records as a JSON array
+  --slurp           Alias for --array
   --count           Count matching records instead of printing them
   -V, --version     Show version number
   -h, --help        Show this help message
@@ -103,6 +105,7 @@ function parseArgs(argv) {
     limit: null,
     offset: 0,
     count: false,
+    array: false,
     version: false,
     help: false
   };
@@ -133,6 +136,11 @@ function parseArgs(argv) {
 
     if (arg === '-c' || arg === '--count') {
       options.count = true;
+      continue;
+    }
+
+    if (arg === '--array' || arg === '--slurp') {
+      options.array = true;
       continue;
     }
 
@@ -272,6 +280,7 @@ async function run(argv) {
     let outputCount = 0;
     let isFirstLine = true;
     let lineNumber = 0;
+    const collected = options.array ? [] : null;
 
     try {
       for await (const rawLine of rl) {
@@ -319,11 +328,15 @@ async function run(argv) {
         }
 
         const output = fields ? project(record, fields) : record;
-        const text =
-          options.format === 'pretty'
-            ? JSON.stringify(output, null, 2)
-            : JSON.stringify(output);
-        process.stdout.write(`${text}\n`);
+        if (options.array) {
+          collected.push(output);
+        } else {
+          const text =
+            options.format === 'pretty'
+              ? JSON.stringify(output, null, 2)
+              : JSON.stringify(output);
+          process.stdout.write(`${text}\n`);
+        }
         outputCount += 1;
 
         if (options.limit !== null && outputCount >= options.limit) {
@@ -339,6 +352,12 @@ async function run(argv) {
 
     if (options.count) {
       process.stdout.write(`${count}\n`);
+    } else if (options.array) {
+      const text =
+        options.format === 'pretty'
+          ? JSON.stringify(collected, null, 2)
+          : JSON.stringify(collected);
+      process.stdout.write(`${text}\n`);
     }
 
     return 0;

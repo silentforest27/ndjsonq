@@ -11,6 +11,7 @@ into memory.
 - Select a subset of fields from each record.
 - Skip and limit matching records.
 - Count matching records.
+- Output matching records as a JSON array.
 - Output as JSON Lines, compact JSON, or pretty-printed JSON.
 - Read from a file or standard input.
 
@@ -41,6 +42,9 @@ ndjsonq --select id,name,status data.ndjson
 
 # Count matching records
 ndjsonq --count data.ndjson 'role == "admin"'
+
+# Collect matching records into a JSON array
+ndjsonq --array --limit 10 data.ndjson 'score > 90'
 
 # Pretty-print the first ten matching records
 ndjsonq --format pretty --limit 10 data.ndjson 'score > 90'

@@ -165,3 +165,24 @@ test('prints the version number', () => {
   assert.equal(result.status, 0);
   assert.equal(result.stdout, '1.0.0\n');
 });
+
+test('collects matching records into a JSON array', () => {
+  const input = [
+    JSON.stringify({ id: 1 }),
+    JSON.stringify({ id: 2 }),
+    JSON.stringify({ id: 3 })
+  ].join('\n');
+  const result = runCli(['--array', '--limit', '2'], input);
+  assert.equal(result.status, 0);
+  assert.equal(result.stdout, '[{"id":1},{"id":2}]\n');
+});
+
+test('collects a pretty-printed JSON array', () => {
+  const input = JSON.stringify({ id: 1 }) + '\n';
+  const result = runCli(['--array', '--format', 'pretty'], input);
+  assert.equal(result.status, 0);
+  assert.equal(
+    result.stdout,
+    '[\n  {\n    "id": 1\n  }\n]\n'
+  );
+});
