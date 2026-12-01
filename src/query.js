@@ -22,7 +22,7 @@ Options:
   --slurp           Alias for --array
   --count           Count matching records instead of printing them
   -V, --version     Show version number
-  -h, --help        Show this help message
+  -h, --help        Show help message
 
 Reads from standard input when no file is given or when file is "-".
 `;
@@ -236,6 +236,13 @@ function resolvePositionals(positionals) {
   return { filePath, expression };
 }
 
+function indentLines(text, prefix) {
+  return text
+    .split('\n')
+    .map((line) => `${prefix}${line}`)
+    .join('\n');
+}
+
 async function run(argv) {
   try {
     const { options, positionals } = parseArgs(argv);
@@ -280,7 +287,7 @@ async function run(argv) {
     let outputCount = 0;
     let isFirstLine = true;
     let lineNumber = 0;
-    const collected = options.array ? [] : null;
+    let arrayStarted = false;
 
     try {
       for await (const rawLine of rl) {
@@ -329,7 +336,25 @@ async function run(argv) {
 
         const output = fields ? project(record, fields) : record;
         if (options.array) {
-          collected.push(output);
+          if (options.format === 'pretty') {
+            const element = indentLines(
+              JSON.stringify(output, null, 2),
+              '  '
+            );
+            if (!arrayStarted) {
+              process.stdout.write(`[\n${element}`);
+            } else {
+              process.stdout.write(`,\n${element}`);
+            }
+          } else {
+            const element = JSON.stringify(output);
+            if (!arrayStarted) {
+              process.stdout.write(`[${element}`);
+            } else {
+              process.stdout.write(`,${element}`);
+            }
+          }
+          arrayStarted = true;
         } else {
           const text =
             options.format === 'pretty'
@@ -353,11 +378,11 @@ async function run(argv) {
     if (options.count) {
       process.stdout.write(`${count}\n`);
     } else if (options.array) {
-      const text =
-        options.format === 'pretty'
-          ? JSON.stringify(collected, null, 2)
-          : JSON.stringify(collected);
-      process.stdout.write(`${text}\n`);
+      if (arrayStarted) {
+        process.stdout.write('\n]\n');
+      } else {
+        process.stdout.write('[]\n');
+      }
     }
 
     return 0;
