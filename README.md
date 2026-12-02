@@ -13,6 +13,7 @@ into memory.
 - Count matching records.
 - Output matching records as a JSON array.
 - Output as JSON Lines, compact JSON, or pretty-printed JSON.
+- Output raw string records without JSON quotes with `--raw`.
 - Read from a file or standard input.
 
 ## Requirements
@@ -48,6 +49,9 @@ ndjsonq --array --limit 10 data.ndjson 'score > 90'
 
 # Pretty-print the first ten matching records
 ndjsonq --format pretty --limit 10 data.ndjson 'score > 90'
+
+# Output raw string records without JSON quotes
+ndjsonq --raw data.ndjson
 
 # Read from standard input
  cat data.ndjson | ndjsonq 'user.role == "admin"'

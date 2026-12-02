@@ -186,3 +186,17 @@ test('collects a pretty-printed JSON array', () => {
     '[\n  {\n    "id": 1\n  }\n]\n'
   );
 });
+
+test('outputs raw string records without JSON quotes', () => {
+  const input = [JSON.stringify('hello'), JSON.stringify(42)].join('\n');
+  const result = runCli(['--raw'], input);
+  assert.equal(result.status, 0);
+  assert.equal(result.stdout, 'hello\n42\n');
+});
+
+test('supports the pretty-print shorthand', () => {
+  const input = JSON.stringify({ id: 2, age: 20 });
+  const result = runCli(['-p'], input);
+  assert.equal(result.status, 0);
+  assert.equal(result.stdout, '{\n  "id": 2,\n  "age": 20\n}\n');
+});

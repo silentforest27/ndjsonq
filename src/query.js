@@ -21,6 +21,9 @@ Options:
   --array           Output matching records as a JSON array
   --slurp           Alias for --array
   --count           Count matching records instead of printing them
+  -r, --raw, --raw-output
+                    Output string values without JSON quotes
+  -p, --pretty      Pretty-print JSON (alias for --format pretty)
   -V, --version     Show version number
   -h, --help        Show help message
 
@@ -106,6 +109,7 @@ function parseArgs(argv) {
     offset: 0,
     count: false,
     array: false,
+    raw: false,
     version: false,
     help: false
   };
@@ -141,6 +145,16 @@ function parseArgs(argv) {
 
     if (arg === '--array' || arg === '--slurp') {
       options.array = true;
+      continue;
+    }
+
+    if (arg === '-r' || arg === '--raw' || arg === '--raw-output') {
+      options.raw = true;
+      continue;
+    }
+
+    if (arg === '-p' || arg === '--pretty') {
+      options.format = 'pretty';
       continue;
     }
 
@@ -356,10 +370,15 @@ async function run(argv) {
           }
           arrayStarted = true;
         } else {
-          const text =
-            options.format === 'pretty'
-              ? JSON.stringify(output, null, 2)
-              : JSON.stringify(output);
+          let text;
+          if (options.raw && typeof output === 'string') {
+            text = output;
+          } else {
+            text =
+              options.format === 'pretty'
+                ? JSON.stringify(output, null, 2)
+                : JSON.stringify(output);
+          }
           process.stdout.write(`${text}\n`);
         }
         outputCount += 1;
