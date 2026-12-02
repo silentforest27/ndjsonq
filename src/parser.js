@@ -269,10 +269,13 @@ class Parser {
 
       if (this.current.type === 'sym' && this.current.value === '.') {
         this.advance();
-        if (this.current.type !== 'path') {
+        if (
+          this.current.type !== 'path' &&
+          this.current.type !== 'keyword'
+        ) {
           throw new Error(`Expected property name but found ${this.current.type}`);
         }
-        const property = this.current.value;
+        const property = String(this.current.value);
         this.advance();
         node = { type: 'member', target: node, property };
         continue;
@@ -300,11 +303,14 @@ class Parser {
           continue;
         }
 
-        if (this.current.type !== 'path') {
+        if (
+          this.current.type !== 'path' &&
+          this.current.type !== 'keyword'
+        ) {
           throw new Error(`Expected property name but found ${this.current.type}`);
         }
 
-        const property = this.current.value;
+        const property = String(this.current.value);
         this.advance();
         node = this.optionalGet(node, property);
         continue;

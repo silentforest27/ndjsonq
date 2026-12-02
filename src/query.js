@@ -49,6 +49,7 @@ function splitSelect(input) {
   const fields = [];
   let current = '';
   let depth = 0;
+  let parenDepth = 0;
   let quote = null;
 
   for (let i = 0; i < input.length; i += 1) {
@@ -83,7 +84,19 @@ function splitSelect(input) {
       continue;
     }
 
-    if (char === ',' && depth === 0) {
+    if (char === '(') {
+      parenDepth += 1;
+      current += char;
+      continue;
+    }
+
+    if (char === ')' && parenDepth > 0) {
+      parenDepth -= 1;
+      current += char;
+      continue;
+    }
+
+    if (char === ',' && depth === 0 && parenDepth === 0) {
       if (current.trim() !== '') {
         fields.push(current.trim());
       }
