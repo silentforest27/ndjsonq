@@ -72,11 +72,7 @@ class Parser {
       this.advance();
       const right = this.and();
       if (operator === '??') {
-        node = {
-          type: 'call',
-          name: 'coalesce',
-          args: [node, right]
-        };
+        node = coalesceNodes([node, right]);
       } else {
         node = { type: 'or', left: node, right };
       }
@@ -247,6 +243,9 @@ class Parser {
           );
         }
         this.expect('sym', ')');
+        if (name === 'coalesce') {
+          return coalesceNodes(args);
+        }
         return { type: 'call', name, args };
       }
 
@@ -332,6 +331,27 @@ class Parser {
     }
     return node;
   }
+}
+
+function coalesceNodes(args) {
+  if (args.length === 0) {
+    return { type: 'literal', value: null };
+  }
+  if (args.length === 1) {
+    return args[0];
+  }
+  const [first, ...rest] = args;
+  return {
+    type: 'ternary',
+    condition: {
+      type: 'cmp',
+      op: '==',
+      left: first,
+      right: { type: 'literal', value: null }
+    },
+    consequent: coalesceNodes(rest),
+    alternate: first
+  };
 }
 
 function parseExpression(input) {
