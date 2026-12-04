@@ -38,6 +38,9 @@ function takeValue(argv, index, name) {
 }
 
 function parseNonNegativeInteger(name, value) {
+  if (typeof value !== 'string' || !/^\s*\d+\s*$/.test(value)) {
+    throw new Error(`Invalid ${name} value`);
+  }
   const number = Number(value);
   if (!Number.isInteger(number) || number < 0) {
     throw new Error(`Invalid ${name} value`);
