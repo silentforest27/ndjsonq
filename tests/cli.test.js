@@ -200,3 +200,10 @@ test('supports the pretty-print shorthand', () => {
   assert.equal(result.status, 0);
   assert.equal(result.stdout, '{\n  "id": 2,\n  "age": 20\n}\n');
 });
+
+test('sorts object keys in JSON output', () => {
+  const input = JSON.stringify({ z: 1, a: 2, m: 3 }) + '\n';
+  const result = runCli(['--sort-keys'], input);
+  assert.equal(result.status, 0);
+  assert.equal(result.stdout, '{"a":2,"m":3,"z":1}\n');
+});

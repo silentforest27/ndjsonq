@@ -24,6 +24,7 @@ Options:
   -r, --raw, --raw-output
                     Output string values without JSON quotes
   -p, --pretty      Pretty-print JSON (alias for --format pretty)
+  -S, --sort-keys   Sort object keys in JSON output
   -V, --version     Show version number
   -h, --help        Show help message
 
@@ -126,6 +127,7 @@ function parseArgs(argv) {
     count: false,
     array: false,
     raw: false,
+    sortKeys: false,
     version: false,
     help: false
   };
@@ -171,6 +173,11 @@ function parseArgs(argv) {
 
     if (arg === '-p' || arg === '--pretty') {
       options.format = 'pretty';
+      continue;
+    }
+
+    if (arg === '-S' || arg === '--sort-keys') {
+      options.sortKeys = true;
       continue;
     }
 
@@ -273,6 +280,20 @@ function indentLines(text, prefix) {
     .join('\n');
 }
 
+function sortJsonValue(value) {
+  if (Array.isArray(value)) {
+    return value.map(sortJsonValue);
+  }
+  if (value !== null && typeof value === 'object') {
+    const sorted = {};
+    for (const key of Object.keys(value).sort()) {
+      sorted[key] = sortJsonValue(value[key]);
+    }
+    return sorted;
+  }
+  return value;
+}
+
 async function run(argv) {
   try {
     const { options, positionals } = parseArgs(argv);
@@ -365,10 +386,13 @@ async function run(argv) {
         }
 
         const output = fields ? project(record, fields) : record;
+        const outputValue = options.sortKeys
+          ? sortJsonValue(output)
+          : output;
         if (options.array) {
           if (options.format === 'pretty') {
             const element = indentLines(
-              JSON.stringify(output, null, 2),
+              JSON.stringify(outputValue, null, 2),
               '  '
             );
             if (!arrayStarted) {
@@ -377,7 +401,7 @@ async function run(argv) {
               process.stdout.write(`,\n${element}`);
             }
           } else {
-            const element = JSON.stringify(output);
+            const element = JSON.stringify(outputValue);
             if (!arrayStarted) {
               process.stdout.write(`[${element}`);
             } else {
@@ -392,8 +416,8 @@ async function run(argv) {
           } else {
             text =
               options.format === 'pretty'
-                ? JSON.stringify(output, null, 2)
-                : JSON.stringify(output);
+                ? JSON.stringify(outputValue, null, 2)
+                : JSON.stringify(outputValue);
           }
           process.stdout.write(`${text}\n`);
         }

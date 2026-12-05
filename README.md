@@ -14,6 +14,7 @@ into memory.
 - Output matching records as a JSON array.
 - Output as JSON Lines, compact JSON, or pretty-printed JSON.
 - Output raw string records without JSON quotes with `--raw`.
+- Sort object keys in JSON output with `--sort-keys`.
 - Read from a file or standard input.
 
 ## Requirements
@@ -52,6 +53,9 @@ ndjsonq --format pretty --limit 10 data.ndjson 'score > 90'
 
 # Output raw string records without JSON quotes
 ndjsonq --raw data.ndjson
+
+# Sort object keys in output
+ndjsonq --sort-keys data.ndjson
 
 # Read from standard input
  cat data.ndjson | ndjsonq 'user.role == "admin"'
