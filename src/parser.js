@@ -276,7 +276,7 @@ class Parser {
         }
         const property = String(this.current.value);
         this.advance();
-        node = { type: 'member', target: node, property };
+        node = this.memberSegments(node, property);
         continue;
       }
 
@@ -327,6 +327,17 @@ class Parser {
         type: 'call',
         name: 'get',
         args: [node, { type: 'literal', value: segment }]
+      };
+    }
+    return node;
+  }
+
+  memberSegments(node, property) {
+    for (const segment of String(property).split('.')) {
+      node = {
+        type: 'member',
+        target: node,
+        property: segment
       };
     }
     return node;
