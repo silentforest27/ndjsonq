@@ -246,7 +246,30 @@ class Parser {
         if (name === 'coalesce') {
           return coalesceNodes(args);
         }
-        return { type: 'call', name, args };
+        if (name === 'flattenDeep') {
+          return {
+            type: 'call',
+            name: 'flatten',
+            args: args.concat([
+              { type: 'literal', value: Infinity }
+            ])
+          };
+        }
+        const aliases = {
+          uniq: 'unique',
+          distinct: 'unique',
+          head: 'first',
+          mean: 'avg',
+          meanBy: 'avgBy',
+          includes: 'contains'
+        };
+        const resolvedName = Object.prototype.hasOwnProperty.call(
+          aliases,
+          name
+        )
+          ? aliases[name]
+          : name;
+        return { type: 'call', name: resolvedName, args };
       }
 
       this.advance();

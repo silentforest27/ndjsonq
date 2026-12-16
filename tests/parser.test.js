@@ -162,3 +162,9 @@ test('exponentiation operator', () => {
   assert.equal(evalExpr('-2 ** 2', {}), -4);
   assert.equal(evalExpr('2 ** -1', {}), 0.5);
 });
+
+test('function aliases and deep flattening', () => {
+  assert.deepEqual(evalExpr('uniq(values)', { values: [1, 1, 2] }), [1, 2]);
+  assert.equal(evalExpr('mean(values)', { values: [1, 2, 3] }), 2);
+  assert.deepEqual(evalExpr('flattenDeep(values)', { values: [1, [2, [3]]] }), [1, 2, 3]);
+});
