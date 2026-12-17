@@ -25,6 +25,7 @@ Options:
                     Output string values without JSON quotes
   -p, --pretty      Pretty-print JSON (alias for --format pretty)
   -S, --sort-keys   Sort object keys in JSON output
+  -e, --exit-status Set exit status to 1 when no records match
   -V, --version     Show version number
   -h, --help        Show help message
 
@@ -128,6 +129,7 @@ function parseArgs(argv) {
     array: false,
     raw: false,
     sortKeys: false,
+    exitStatus: false,
     version: false,
     help: false
   };
@@ -178,6 +180,11 @@ function parseArgs(argv) {
 
     if (arg === '-S' || arg === '--sort-keys') {
       options.sortKeys = true;
+      continue;
+    }
+
+    if (arg === '-e' || arg === '--exit-status') {
+      options.exitStatus = true;
       continue;
     }
 
@@ -442,6 +449,10 @@ async function run(argv) {
       } else {
         process.stdout.write('[]\n');
       }
+    }
+
+    if (options.exitStatus && count === 0) {
+      return 1;
     }
 
     return 0;

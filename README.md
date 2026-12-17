@@ -15,6 +15,7 @@ into memory.
 - Output as JSON Lines, compact JSON, or pretty-printed JSON.
 - Output raw string records without JSON quotes with `--raw`.
 - Sort object keys in JSON output with `--sort-keys`.
+- Return a failing exit status when no records match with `--exit-status`.
 - Read from a file or standard input.
 
 ## Requirements
@@ -56,6 +57,9 @@ ndjsonq --raw data.ndjson
 
 # Sort object keys in output
 ndjsonq --sort-keys data.ndjson
+
+# Fail when no records match
+ndjsonq --exit-status data.ndjson 'status == "active"'
 
 # Read from standard input
  cat data.ndjson | ndjsonq 'user.role == "admin"'
