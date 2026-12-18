@@ -109,6 +109,23 @@ test('pretty-prints records', () => {
   assert.equal(result.stdout, '{\n  "id": 2,\n  "age": 20\n}\n');
 });
 
+test('pretty-prints records with custom indentation', () => {
+  const input = JSON.stringify({ id: 2, age: 20 });
+  const result = runCli(['--indent', '4'], input);
+  assert.equal(result.status, 0);
+  assert.equal(result.stdout, '{\n    "id": 2,\n    "age": 20\n}\n');
+});
+
+test('collects a pretty-printed JSON array with custom indentation', () => {
+  const input = JSON.stringify({ id: 1 }) + '\n';
+  const result = runCli(['--array', '--indent', '4'], input);
+  assert.equal(result.status, 0);
+  assert.equal(
+    result.stdout,
+    '[\n    {\n        "id": 1\n    }\n]\n'
+  );
+});
+
 test('skips matching records with offset', () => {
   const input = [
     JSON.stringify({ id: 1 }),

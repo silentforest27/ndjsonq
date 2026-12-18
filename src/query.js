@@ -24,6 +24,7 @@ Options:
   -r, --raw, --raw-output
                     Output string values without JSON quotes
   -p, --pretty      Pretty-print JSON (alias for --format pretty)
+  -I, --indent N    Pretty-print JSON with N-space indentation
   -S, --sort-keys   Sort object keys in JSON output
   -e, --exit-status Set exit status to 1 when no records match
   -V, --version     Show version number
@@ -130,10 +131,12 @@ function parseArgs(argv) {
     raw: false,
     sortKeys: false,
     exitStatus: false,
+    indent: null,
     version: false,
     help: false
   };
   const positionals = [];
+  let formatExplicit = false;
 
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
@@ -175,6 +178,7 @@ function parseArgs(argv) {
 
     if (arg === '-p' || arg === '--pretty') {
       options.format = 'pretty';
+      formatExplicit = true;
       continue;
     }
 
@@ -201,12 +205,14 @@ function parseArgs(argv) {
 
     if (arg === '-f' || arg === '--format') {
       options.format = takeValue(argv, i, '--format');
+      formatExplicit = true;
       i += 1;
       continue;
     }
 
     if (arg.startsWith('--format=')) {
       options.format = arg.slice('--format='.length);
+      formatExplicit = true;
       continue;
     }
 
@@ -242,6 +248,29 @@ function parseArgs(argv) {
         name,
         arg.slice(name.length + 1)
       );
+      continue;
+    }
+
+    if (arg === '-I' || arg === '--indent') {
+      options.indent = parseNonNegativeInteger(
+        '--indent',
+        takeValue(argv, i, '--indent')
+      );
+      if (!formatExplicit) {
+        options.format = 'pretty';
+      }
+      i += 1;
+      continue;
+    }
+
+    if (arg.startsWith('--indent=')) {
+      options.indent = parseNonNegativeInteger(
+        '--indent',
+        arg.slice('--indent='.length)
+      );
+      if (!formatExplicit) {
+        options.format = 'pretty';
+      }
       continue;
     }
 
@@ -346,6 +375,7 @@ async function run(argv) {
     let isFirstLine = true;
     let lineNumber = 0;
     let arrayStarted = false;
+    const jsonIndent = options.indent === null ? 2 : options.indent;
 
     try {
       for await (const rawLine of rl) {
@@ -399,8 +429,8 @@ async function run(argv) {
         if (options.array) {
           if (options.format === 'pretty') {
             const element = indentLines(
-              JSON.stringify(outputValue, null, 2),
-              '  '
+              JSON.stringify(outputValue, null, jsonIndent),
+              ' '.repeat(jsonIndent)
             );
             if (!arrayStarted) {
               process.stdout.write(`[\n${element}`);
@@ -423,7 +453,7 @@ async function run(argv) {
           } else {
             text =
               options.format === 'pretty'
-                ? JSON.stringify(outputValue, null, 2)
+                ? JSON.stringify(outputValue, null, jsonIndent)
                 : JSON.stringify(outputValue);
           }
           process.stdout.write(`${text}\n`);

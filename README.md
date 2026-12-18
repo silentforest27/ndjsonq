@@ -13,6 +13,7 @@ into memory.
 - Count matching records.
 - Output matching records as a JSON array.
 - Output as JSON Lines, compact JSON, or pretty-printed JSON.
+- Pretty-print JSON with configurable indentation using `--indent`.
 - Output raw string records without JSON quotes with `--raw`.
 - Sort object keys in JSON output with `--sort-keys`.
 - Return a failing exit status when no records match with `--exit-status`.
@@ -51,6 +52,9 @@ ndjsonq --array --limit 10 data.ndjson 'score > 90'
 
 # Pretty-print the first ten matching records
 ndjsonq --format pretty --limit 10 data.ndjson 'score > 90'
+
+# Pretty-print with four-space indentation
+ndjsonq --indent 4 data.ndjson
 
 # Output raw string records without JSON quotes
 ndjsonq --raw data.ndjson
