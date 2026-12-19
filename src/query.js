@@ -8,7 +8,7 @@ const { parseExpression } = require('./parser');
 const { evaluate, truthy, project } = require('./evaluator');
 const { version } = require('../package.json');
 
-const USAGE = `Usage: ndjsonq [options] [file] [expression]
+const USAGE = `Usage: ndjsonq [options] [file...] [expression]
 
 Filter, project, and format newline-delimited JSON records.
 
@@ -33,6 +33,7 @@ Options:
   -h, --help        Show help message
 
 Reads from standard input when no file is given or when file is "-".
+Multiple files are read in order and their records are processed together.
 `;
 
 function takeValue(argv, index, name) {
@@ -190,10 +191,12 @@ function parseArgs(argv) {
       continue;
     }
 
-    if (arg === '-u' ||
-        arg === '--unique' ||
-        arg === '--distinct' ||
-        arg === '--dedup') {
+    if (
+      arg === '-u' ||
+      arg === '--unique' ||
+      arg === '--distinct' ||
+      arg === '--dedup'
+    ) {
       options.unique = true;
       continue;
     }
@@ -293,22 +296,25 @@ function parseArgs(argv) {
   }
 
   if (positionals.length > 2) {
-    throw new Error('Too many positional arguments');
+    // Allow multiple files, but only one expression.
+    const nonFiles = positionals.filter(
+      (value) => value !== '-' && !fs.existsSync(value)
+    );
+    if (nonFiles.length > 1) {
+      throw new Error('Too many positional arguments');
+    }
   }
 
   return { options, positionals };
 }
 
 function resolvePositionals(positionals) {
-  let filePath = null;
+  const filePaths = [];
   let expression = null;
 
   for (const positional of positionals) {
     if (positional === '-' || fs.existsSync(positional)) {
-      if (filePath !== null) {
-        throw new Error('Too many positional arguments');
-      }
-      filePath = positional;
+      filePaths.push(positional);
     } else {
       if (expression !== null) {
         throw new Error('Too many positional arguments');
@@ -317,7 +323,7 @@ function resolvePositionals(positionals) {
     }
   }
 
-  return { filePath, expression };
+  return { filePaths, expression };
 }
 
 function indentLines(text, prefix) {
@@ -355,13 +361,15 @@ async function run(argv) {
       return 0;
     }
 
-    if (options.format !== 'json' &&
-        options.format !== 'compact' &&
-        options.format !== 'pretty') {
+    if (
+      options.format !== 'json' &&
+      options.format !== 'compact' &&
+      options.format !== 'pretty'
+    ) {
       throw new Error('Invalid --format value');
     }
 
-    const { filePath, expression } = resolvePositionals(positionals);
+    const { filePaths, expression } = resolvePositionals(positionals);
     const filter = expression ? parseExpression(expression) : null;
     const fields =
       options.select === null ? null : splitSelect(options.select);
@@ -370,128 +378,132 @@ async function run(argv) {
       throw new Error('Invalid --select value');
     }
 
-    const input =
-      filePath === null || filePath === '-'
-        ? process.stdin
-        : fs.createReadStream(filePath, { encoding: 'utf8' });
-
-    const rl = readline.createInterface({
-      input,
-      crlfDelay: Infinity
-    });
+    const inputs =
+      filePaths.length === 0
+        ? [process.stdin]
+        : filePaths.map((positional) =>
+            positional === '-' ? process.stdin : fs.createReadStream(positional, { encoding: 'utf8' })
+          );
 
     let count = 0;
     let matched = 0;
     let outputCount = 0;
-    let isFirstLine = true;
-    let lineNumber = 0;
     let arrayStarted = false;
     const jsonIndent = options.indent === null ? 2 : options.indent;
     const seen = new Set();
 
-    try {
-      for await (const rawLine of rl) {
-        lineNumber += 1;
-        const line = isFirstLine
-          ? rawLine.replace(/^\uFEFF/, '')
-          : rawLine;
-        isFirstLine = false;
+    outer: for (const input of inputs) {
+      const rl = readline.createInterface({
+        input,
+        crlfDelay: Infinity
+      });
+      let isFirstLine = true;
+      let lineNumber = 0;
 
-        if (line.trim() === '') {
-          continue;
-        }
+      try {
+        for await (const rawLine of rl) {
+          lineNumber += 1;
+          const line = isFirstLine
+            ? rawLine.replace(/^\uFEFF/, '')
+            : rawLine;
+          isFirstLine = false;
 
-        let record;
-        try {
-          record = JSON.parse(line);
-        } catch {
-          throw new Error(`invalid JSON on line ${lineNumber}`);
-        }
-
-        const isMatch = filter ? truthy(evaluate(filter, record)) : true;
-        if (!isMatch) {
-          continue;
-        }
-
-        const output = fields ? project(record, fields) : record;
-        const outputValue = options.sortKeys
-          ? sortJsonValue(output)
-          : output;
-        const outputKey =
-          options.raw && typeof outputValue === 'string'
-            ? outputValue
-            : JSON.stringify(outputValue);
-
-        if (options.unique && seen.has(outputKey)) {
-          continue;
-        }
-        if (options.unique) {
-          seen.add(outputKey);
-        }
-
-        count += 1;
-
-        if (options.count) {
-          continue;
-        }
-
-        matched += 1;
-        if (matched <= options.offset) {
-          if (
-            options.limit !== null &&
-            matched >= options.offset + options.limit
-          ) {
-            break;
+          if (line.trim() === '') {
+            continue;
           }
-          continue;
-        }
 
-        if (options.limit !== null && outputCount >= options.limit) {
-          break;
-        }
+          let record;
+          try {
+            record = JSON.parse(line);
+          } catch {
+            throw new Error(`invalid JSON on line ${lineNumber}`);
+          }
 
-        if (options.array) {
-          if (options.format === 'pretty') {
-            const element = indentLines(
-              JSON.stringify(outputValue, null, jsonIndent),
-              ' '.repeat(jsonIndent)
-            );
-            if (!arrayStarted) {
-              process.stdout.write(`[\n${element}`);
-            } else {
-              process.stdout.write(`,\n${element}`);
+          const isMatch = filter ? truthy(evaluate(filter, record)) : true;
+          if (!isMatch) {
+            continue;
+          }
+
+          const output = fields ? project(record, fields) : record;
+          const outputValue = options.sortKeys
+            ? sortJsonValue(output)
+            : output;
+          const outputKey =
+            options.raw && typeof outputValue === 'string'
+              ? outputValue
+              : JSON.stringify(outputValue);
+
+          if (options.unique && seen.has(outputKey)) {
+            continue;
+          }
+          if (options.unique) {
+            seen.add(outputKey);
+          }
+
+          count += 1;
+
+          if (options.count) {
+            continue;
+          }
+
+          matched += 1;
+          if (matched <= options.offset) {
+            if (
+              options.limit !== null &&
+              matched >= options.offset + options.limit
+            ) {
+              break outer;
             }
-          } else {
-            const element = JSON.stringify(outputValue);
-            if (!arrayStarted) {
-              process.stdout.write(`[${element}`);
-            } else {
-              process.stdout.write(`,${element}`);
-            }
+            continue;
           }
-          arrayStarted = true;
-        } else {
-          let text;
-          if (options.raw && typeof outputValue === 'string') {
-            text = outputValue;
-          } else {
-            text =
-              options.format === 'pretty'
-                ? JSON.stringify(outputValue, null, jsonIndent)
-                : JSON.stringify(outputValue);
-          }
-          process.stdout.write(`${text}\n`);
-        }
-        outputCount += 1;
 
-        if (options.limit !== null && outputCount >= options.limit) {
-          break;
+          if (options.limit !== null && outputCount >= options.limit) {
+            break outer;
+          }
+
+          if (options.array) {
+            if (options.format === 'pretty') {
+              const element = indentLines(
+                JSON.stringify(outputValue, null, jsonIndent),
+                ' '.repeat(jsonIndent)
+              );
+              if (!arrayStarted) {
+                process.stdout.write(`[\n${element}`);
+              } else {
+                process.stdout.write(`,\n${element}`);
+              }
+            } else {
+              const element = JSON.stringify(outputValue);
+              if (!arrayStarted) {
+                process.stdout.write(`[${element}`);
+              } else {
+                process.stdout.write(`,${element}`);
+              }
+            }
+            arrayStarted = true;
+          } else {
+            let text;
+            if (options.raw && typeof outputValue === 'string') {
+              text = outputValue;
+            } else {
+              text =
+                options.format === 'pretty'
+                  ? JSON.stringify(outputValue, null, jsonIndent)
+                  : JSON.stringify(outputValue);
+            }
+            process.stdout.write(`${text}\n`);
+          }
+          outputCount += 1;
+
+          if (options.limit !== null && outputCount >= options.limit) {
+            break outer;
+          }
         }
-      }
-    } finally {
-      rl.close();
-      if (input !== process.stdin) {
-        input.destroy();
+      } finally {
+        rl.close();
+        if (input !== process.stdin) {
+          input.destroy();
+        }
       }
     }
 

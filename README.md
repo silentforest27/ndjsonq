@@ -18,7 +18,7 @@ into memory.
 - Sort object keys in JSON output with `--sort-keys`.
 - Omit duplicate output records with `--unique`.
 - Return a failing exit status when no records match with `--exit-status`.
-- Read from a file or standard input.
+- Read from one or more files, or standard input.
 
 ## Requirements
 
@@ -41,6 +41,9 @@ node bin/ndjsonq.js --help
 ```sh
 # Keep active users who are at least 18 years old
 ndjsonq data.ndjson 'age >= 18 && status == "active"'
+
+# Combine several input files
+ndjsonq a.ndjson b.ndjson 'id > 1'
 
 # Select only a few fields
 ndjsonq --select id,name,status data.ndjson
