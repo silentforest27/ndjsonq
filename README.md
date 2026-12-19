@@ -16,6 +16,7 @@ into memory.
 - Pretty-print JSON with configurable indentation using `--indent`.
 - Output raw string records without JSON quotes with `--raw`.
 - Sort object keys in JSON output with `--sort-keys`.
+- Omit duplicate output records with `--unique`.
 - Return a failing exit status when no records match with `--exit-status`.
 - Read from a file or standard input.
 
@@ -61,6 +62,9 @@ ndjsonq --raw data.ndjson
 
 # Sort object keys in output
 ndjsonq --sort-keys data.ndjson
+
+# Omit duplicate output records
+ndjsonq --unique data.ndjson
 
 # Fail when no records match
 ndjsonq --exit-status data.ndjson 'status == "active"'

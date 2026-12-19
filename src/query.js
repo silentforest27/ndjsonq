@@ -26,6 +26,8 @@ Options:
   -p, --pretty      Pretty-print JSON (alias for --format pretty)
   -I, --indent N    Pretty-print JSON with N-space indentation
   -S, --sort-keys   Sort object keys in JSON output
+  -u, --unique, --distinct, --dedup
+                    Omit duplicate output records
   -e, --exit-status Set exit status to 1 when no records match
   -V, --version     Show version number
   -h, --help        Show help message
@@ -130,6 +132,7 @@ function parseArgs(argv) {
     array: false,
     raw: false,
     sortKeys: false,
+    unique: false,
     exitStatus: false,
     indent: null,
     version: false,
@@ -184,6 +187,14 @@ function parseArgs(argv) {
 
     if (arg === '-S' || arg === '--sort-keys') {
       options.sortKeys = true;
+      continue;
+    }
+
+    if (arg === '-u' ||
+        arg === '--unique' ||
+        arg === '--distinct' ||
+        arg === '--dedup') {
+      options.unique = true;
       continue;
     }
 
@@ -376,6 +387,7 @@ async function run(argv) {
     let lineNumber = 0;
     let arrayStarted = false;
     const jsonIndent = options.indent === null ? 2 : options.indent;
+    const seen = new Set();
 
     try {
       for await (const rawLine of rl) {
@@ -401,6 +413,22 @@ async function run(argv) {
           continue;
         }
 
+        const output = fields ? project(record, fields) : record;
+        const outputValue = options.sortKeys
+          ? sortJsonValue(output)
+          : output;
+        const outputKey =
+          options.raw && typeof outputValue === 'string'
+            ? outputValue
+            : JSON.stringify(outputValue);
+
+        if (options.unique && seen.has(outputKey)) {
+          continue;
+        }
+        if (options.unique) {
+          seen.add(outputKey);
+        }
+
         count += 1;
 
         if (options.count) {
@@ -422,10 +450,6 @@ async function run(argv) {
           break;
         }
 
-        const output = fields ? project(record, fields) : record;
-        const outputValue = options.sortKeys
-          ? sortJsonValue(output)
-          : output;
         if (options.array) {
           if (options.format === 'pretty') {
             const element = indentLines(
@@ -448,8 +472,8 @@ async function run(argv) {
           arrayStarted = true;
         } else {
           let text;
-          if (options.raw && typeof output === 'string') {
-            text = output;
+          if (options.raw && typeof outputValue === 'string') {
+            text = outputValue;
           } else {
             text =
               options.format === 'pretty'
