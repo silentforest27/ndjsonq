@@ -30,6 +30,15 @@ Options:
   -p, --pretty      Pretty-print JSON (alias for --format pretty)
   -I, --indent N    Pretty-print JSON with N-space indentation
   -S, --sort-keys   Sort object keys in JSON output
+  --sort EXPR       Sort matching records by an expression
+  --sort-by EXPR    Alias for --sort
+  --order-by EXPR   Alias for --sort
+  --orderby EXPR    Alias for --sort
+  --order EXPR      Alias for --sort
+  --reverse         Reverse sort order
+  --desc            Alias for --reverse
+  --descending      Alias for --reverse
+  --reverse-sort    Alias for --reverse
   -u, --unique, --distinct, --dedup
                     Omit duplicate output records
   -e, --exit-status Set exit status to 1 when no records match
@@ -173,6 +182,74 @@ function omitFromValue(value, fields) {
   return clone;
 }
 
+function parseSortSpec(value) {
+  const match = String(value).trim().match(
+    /^(.*?)(?:\s+|:)(asc|desc|ascending|descending)$/i
+  );
+  if (match) {
+    return {
+      expression: match[1].trim(),
+      reverse: /^desc/i.test(match[2])
+    };
+  }
+  return { expression: value, reverse: false };
+}
+
+function compareSortValues(left, right) {
+  if (left === right) {
+    return 0;
+  }
+
+  if (left === null || left === undefined) {
+    return right === null || right === undefined ? 0 : 1;
+  }
+  if (right === null || right === undefined) {
+    return -1;
+  }
+
+  if (typeof left === 'boolean' || typeof right === 'boolean') {
+    const normalizedLeft =
+      typeof left === 'boolean' ? (left ? 1 : 0) : left;
+    const normalizedRight =
+      typeof right === 'boolean' ? (right ? 1 : 0) : right;
+    if (
+      typeof normalizedLeft === 'number' &&
+      typeof normalizedRight === 'number'
+    ) {
+      if (normalizedLeft < normalizedRight) return -1;
+      if (normalizedLeft > normalizedRight) return 1;
+      return 0;
+    }
+    left = normalizedLeft;
+    right = normalizedRight;
+  }
+
+  if (typeof left === 'number' && typeof right === 'number') {
+    if (Number.isNaN(left) || Number.isNaN(right)) {
+      const normalizedLeft = Number.isNaN(left) ? 0 : left;
+      const normalizedRight = Number.isNaN(right) ? 0 : right;
+      if (normalizedLeft < normalizedRight) return -1;
+      if (normalizedLeft > normalizedRight) return 1;
+      return 0;
+    }
+    if (left < right) return -1;
+    if (left > right) return 1;
+    return 0;
+  }
+
+  if (typeof left === 'string' && typeof right === 'string') {
+    if (left < right) return -1;
+    if (left > right) return 1;
+    return 0;
+  }
+
+  const leftText = JSON.stringify(left);
+  const rightText = JSON.stringify(right);
+  if (leftText < rightText) return -1;
+  if (leftText > rightText) return 1;
+  return 0;
+}
+
 function parseArgs(argv) {
   const options = {
     select: null,
@@ -185,6 +262,8 @@ function parseArgs(argv) {
     array: false,
     raw: false,
     sortKeys: false,
+    sort: null,
+    reverse: false,
     unique: false,
     exitStatus: false,
     indent: null,
@@ -240,6 +319,43 @@ function parseArgs(argv) {
 
     if (arg === '-S' || arg === '--sort-keys') {
       options.sortKeys = true;
+      continue;
+    }
+
+    if (
+      arg === '--reverse' ||
+      arg === '--desc' ||
+      arg === '--descending' ||
+      arg === '--reverse-sort'
+    ) {
+      options.reverse = true;
+      continue;
+    }
+
+    if (
+      arg === '--sort' ||
+      arg === '--sort-by' ||
+      arg === '--order-by' ||
+      arg === '--orderby' ||
+      arg === '--order'
+    ) {
+      options.sort = takeValue(argv, i, arg);
+      i += 1;
+      continue;
+    }
+
+    const sortPrefixes = [
+      '--sort=',
+      '--sort-by=',
+      '--order-by=',
+      '--orderby=',
+      '--order='
+    ];
+    const sortPrefix = sortPrefixes.find((prefix) =>
+      arg.startsWith(prefix)
+    );
+    if (sortPrefix) {
+      options.sort = arg.slice(sortPrefix.length);
       continue;
     }
 
@@ -372,7 +488,6 @@ function parseArgs(argv) {
   }
 
   if (positionals.length > 2) {
-    // Allow multiple files, but only one expression.
     const nonFiles = positionals.filter(
       (value) => value !== '-' && !fs.existsSync(value)
     );
@@ -452,6 +567,14 @@ async function run(argv) {
       options.select === null ? null : splitSelect(options.select);
     const omitFields =
       options.omit === null ? null : splitSelect(options.omit);
+    const sortSpec =
+      options.sort === null ? null : parseSortSpec(options.sort);
+    const sortExpression = sortSpec ? sortSpec.expression : null;
+    const sortReverse = sortSpec
+      ? options.reverse || sortSpec.reverse
+      : options.reverse;
+    const sortNode =
+      sortExpression === null ? null : parseExpression(sortExpression);
 
     if (options.select !== null && (!fields || fields.length === 0)) {
       throw new Error('Invalid --select value');
@@ -474,6 +597,7 @@ async function run(argv) {
     let arrayStarted = false;
     const jsonIndent = options.indent === null ? 2 : options.indent;
     const seen = new Set();
+    const sortedOutputs = sortNode && !options.count ? [] : null;
 
     outer: for (const input of inputs) {
       const rl = readline.createInterface({
@@ -533,6 +657,13 @@ async function run(argv) {
           count += 1;
 
           if (options.count) {
+            continue;
+          }
+
+          if (sortNode) {
+            if (sortedOutputs) {
+              sortedOutputs.push(outputValue);
+            }
             continue;
           }
 
@@ -599,6 +730,54 @@ async function run(argv) {
 
     if (options.count) {
       process.stdout.write(`${count}\n`);
+    } else if (sortNode) {
+      const outputs = sortedOutputs || [];
+      outputs.sort((leftValue, rightValue) => {
+        const left = evaluate(sortNode, leftValue);
+        const right = evaluate(sortNode, rightValue);
+        const result = compareSortValues(left, right);
+        return sortReverse ? -result : result;
+      });
+
+      const start = options.offset;
+      const end =
+        options.limit === null ? undefined : start + options.limit;
+      const selected = outputs.slice(start, end);
+
+      if (options.array) {
+        if (selected.length === 0) {
+          process.stdout.write('[]\n');
+        } else if (options.format === 'pretty') {
+          const spaces = ' '.repeat(jsonIndent);
+          let text = '[';
+          selected.forEach((value, index) => {
+            const element = indentLines(
+              JSON.stringify(value, null, jsonIndent),
+              spaces
+            );
+            text += index === 0 ? `\n${element}` : `,\n${element}`;
+          });
+          text += '\n]\n';
+          process.stdout.write(text);
+        } else {
+          process.stdout.write(
+            `[${selected.map((value) => JSON.stringify(value)).join(',')}]\n`
+          );
+        }
+      } else {
+        for (const value of selected) {
+          let text;
+          if (options.raw && typeof value === 'string') {
+            text = value;
+          } else {
+            text =
+              options.format === 'pretty'
+                ? JSON.stringify(value, null, jsonIndent)
+                : JSON.stringify(value);
+          }
+          process.stdout.write(`${text}\n`);
+        }
+      }
     } else if (options.array) {
       if (arrayStarted) {
         process.stdout.write('\n]\n');
