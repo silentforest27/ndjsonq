@@ -14,6 +14,8 @@ Filter, project, and format newline-delimited JSON records.
 
 Options:
   --select FIELDS   Comma-separated fields to include in output
+  --map EXPR        Transform each matching record with an expression
+  --transform EXPR  Alias for --map
   --format FORMAT   Output format: json, compact, or pretty
   --limit N         Maximum number of matching records to output
   --offset N        Number of matching records to skip
@@ -126,6 +128,7 @@ function splitSelect(input) {
 function parseArgs(argv) {
   const options = {
     select: null,
+    map: null,
     format: 'json',
     limit: null,
     offset: 0,
@@ -214,6 +217,18 @@ function parseArgs(argv) {
 
     if (arg.startsWith('--select=')) {
       options.select = arg.slice('--select='.length);
+      continue;
+    }
+
+    if (arg === '--map' || arg === '--transform') {
+      options.map = takeValue(argv, i, '--map');
+      i += 1;
+      continue;
+    }
+
+    if (arg.startsWith('--map=') || arg.startsWith('--transform=')) {
+      const prefix = arg.startsWith('--map=') ? '--map=' : '--transform=';
+      options.map = arg.slice(prefix.length);
       continue;
     }
 
@@ -371,6 +386,7 @@ async function run(argv) {
 
     const { filePaths, expression } = resolvePositionals(positionals);
     const filter = expression ? parseExpression(expression) : null;
+    const mapNode = options.map === null ? null : parseExpression(options.map);
     const fields =
       options.select === null ? null : splitSelect(options.select);
 
@@ -424,7 +440,11 @@ async function run(argv) {
             continue;
           }
 
-          const output = fields ? project(record, fields) : record;
+          const output = mapNode
+            ? evaluate(mapNode, record)
+            : fields
+            ? project(record, fields)
+            : record;
           const outputValue = options.sortKeys
             ? sortJsonValue(output)
             : output;

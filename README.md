@@ -8,6 +8,7 @@ into memory.
 ## Features
 
 - Filter records with a small expression language.
+- Transform matching records with `--map`.
 - Select a subset of fields from each record.
 - Skip and limit matching records.
 - Count matching records.
@@ -44,6 +45,9 @@ ndjsonq data.ndjson 'age >= 18 && status == "active"'
 
 # Combine several input files
 ndjsonq a.ndjson b.ndjson 'id > 1'
+
+# Transform matching records
+ndjsonq --map 'id * 10' data.ndjson 'id > 1'
 
 # Select only a few fields
 ndjsonq --select id,name,status data.ndjson
