@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const readline = require('node:readline');
 
 const { parseExpression } = require('./parser');
-const { evaluate, truthy, project } = require('./evaluator');
+const { evaluate, truthy, project, splitPath } = require('./evaluator');
 const { version } = require('../package.json');
 
 const USAGE = `Usage: ndjsonq [options] [file...] [expression]
@@ -14,6 +14,8 @@ Filter, project, and format newline-delimited JSON records.
 
 Options:
   --select FIELDS   Comma-separated fields to include in output
+  --omit FIELDS     Comma-separated fields to exclude from output
+  --exclude FIELDS  Alias for --omit
   --map EXPR        Transform each matching record with an expression
   --transform EXPR  Alias for --map
   --format FORMAT   Output format: json, compact, or pretty
@@ -125,9 +127,56 @@ function splitSelect(input) {
   return fields;
 }
 
+function removePath(target, segments) {
+  if (!segments || segments.length === 0 || target === null || typeof target !== 'object') {
+    return;
+  }
+
+  if (Array.isArray(target)) {
+    const index = Number(segments[0]);
+    if (Number.isInteger(index) && index >= 0 && index < target.length) {
+      if (segments.length === 1) {
+        target.splice(index, 1);
+      } else {
+        removePath(target[index], segments.slice(1));
+      }
+      return;
+    }
+
+    for (const item of target) {
+      removePath(item, segments);
+    }
+    return;
+  }
+
+  const head = segments[0];
+  if (!Object.prototype.hasOwnProperty.call(target, head)) {
+    return;
+  }
+
+  if (segments.length === 1) {
+    delete target[head];
+  } else {
+    removePath(target[head], segments.slice(1));
+  }
+}
+
+function omitFromValue(value, fields) {
+  if (value === null || typeof value !== 'object') {
+    return value;
+  }
+
+  const clone = structuredClone(value);
+  for (const field of fields) {
+    removePath(clone, splitPath(field));
+  }
+  return clone;
+}
+
 function parseArgs(argv) {
   const options = {
     select: null,
+    omit: null,
     map: null,
     format: 'json',
     limit: null,
@@ -217,6 +266,18 @@ function parseArgs(argv) {
 
     if (arg.startsWith('--select=')) {
       options.select = arg.slice('--select='.length);
+      continue;
+    }
+
+    if (arg === '--omit' || arg === '--exclude') {
+      options.omit = takeValue(argv, i, '--omit');
+      i += 1;
+      continue;
+    }
+
+    if (arg.startsWith('--omit=') || arg.startsWith('--exclude=')) {
+      const prefix = arg.startsWith('--omit=') ? '--omit=' : '--exclude=';
+      options.omit = arg.slice(prefix.length);
       continue;
     }
 
@@ -389,9 +450,15 @@ async function run(argv) {
     const mapNode = options.map === null ? null : parseExpression(options.map);
     const fields =
       options.select === null ? null : splitSelect(options.select);
+    const omitFields =
+      options.omit === null ? null : splitSelect(options.omit);
 
     if (options.select !== null && (!fields || fields.length === 0)) {
       throw new Error('Invalid --select value');
+    }
+
+    if (options.omit !== null && (!omitFields || omitFields.length === 0)) {
+      throw new Error('Invalid --omit value');
     }
 
     const inputs =
@@ -440,11 +507,14 @@ async function run(argv) {
             continue;
           }
 
-          const output = mapNode
+          let output = mapNode
             ? evaluate(mapNode, record)
             : fields
             ? project(record, fields)
             : record;
+          if (omitFields) {
+            output = omitFromValue(output, omitFields);
+          }
           const outputValue = options.sortKeys
             ? sortJsonValue(output)
             : output;
