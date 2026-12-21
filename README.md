@@ -11,7 +11,7 @@ into memory.
 - Transform matching records with `--map`.
 - Select a subset of fields from each record.
 - Omit selected fields from each record with `--omit`.
-- Sort matching records with `--sort` or `--sort-by`.
+- Sort matching records with `--sort` or `--sort-by`, including multiple comma-separated keys.
 - Skip and limit matching records.
 - Count matching records.
 - Output matching records as a JSON array.
@@ -62,6 +62,9 @@ ndjsonq --sort-by id data.ndjson
 
 # Sort matching records in descending order
 ndjsonq --sort-by 'score desc' data.ndjson
+
+# Sort by multiple keys
+ndjsonq --sort-by 'score desc, id' data.ndjson
 
 # Count matching records
 ndjsonq --count data.ndjson 'role == "admin"'

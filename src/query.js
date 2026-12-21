@@ -30,7 +30,7 @@ Options:
   -p, --pretty      Pretty-print JSON (alias for --format pretty)
   -I, --indent N    Pretty-print JSON with N-space indentation
   -S, --sort-keys   Sort object keys in JSON output
-  --sort EXPR       Sort matching records by an expression
+  --sort EXPR       Sort matching records by an expression (comma-separated keys)
   --sort-by EXPR    Alias for --sort
   --order-by EXPR   Alias for --sort
   --orderby EXPR    Alias for --sort
@@ -567,14 +567,21 @@ async function run(argv) {
       options.select === null ? null : splitSelect(options.select);
     const omitFields =
       options.omit === null ? null : splitSelect(options.omit);
-    const sortSpec =
-      options.sort === null ? null : parseSortSpec(options.sort);
-    const sortExpression = sortSpec ? sortSpec.expression : null;
-    const sortReverse = sortSpec
-      ? options.reverse || sortSpec.reverse
-      : options.reverse;
-    const sortNode =
-      sortExpression === null ? null : parseExpression(sortExpression);
+    const sortSpecs =
+      options.sort === null
+        ? []
+        : splitSelect(options.sort)
+            .map((spec) => {
+              const parsed = parseSortSpec(spec);
+              if (parsed.expression.trim() === '') {
+                return null;
+              }
+              return {
+                ...parsed,
+                node: parseExpression(parsed.expression)
+              };
+            })
+            .filter(Boolean);
 
     if (options.select !== null && (!fields || fields.length === 0)) {
       throw new Error('Invalid --select value');
@@ -582,6 +589,10 @@ async function run(argv) {
 
     if (options.omit !== null && (!omitFields || omitFields.length === 0)) {
       throw new Error('Invalid --omit value');
+    }
+
+    if (options.sort !== null && sortSpecs.length === 0) {
+      throw new Error('Invalid --sort value');
     }
 
     const inputs =
@@ -597,7 +608,7 @@ async function run(argv) {
     let arrayStarted = false;
     const jsonIndent = options.indent === null ? 2 : options.indent;
     const seen = new Set();
-    const sortedOutputs = sortNode && !options.count ? [] : null;
+    const sortedOutputs = sortSpecs.length > 0 && !options.count ? [] : null;
 
     outer: for (const input of inputs) {
       const rl = readline.createInterface({
@@ -660,7 +671,7 @@ async function run(argv) {
             continue;
           }
 
-          if (sortNode) {
+          if (sortSpecs.length > 0) {
             if (sortedOutputs) {
               sortedOutputs.push(outputValue);
             }
@@ -730,13 +741,19 @@ async function run(argv) {
 
     if (options.count) {
       process.stdout.write(`${count}\n`);
-    } else if (sortNode) {
+    } else if (sortSpecs.length > 0) {
       const outputs = sortedOutputs || [];
       outputs.sort((leftValue, rightValue) => {
-        const left = evaluate(sortNode, leftValue);
-        const right = evaluate(sortNode, rightValue);
-        const result = compareSortValues(left, right);
-        return sortReverse ? -result : result;
+        for (const spec of sortSpecs) {
+          const left = evaluate(spec.node, leftValue);
+          const right = evaluate(spec.node, rightValue);
+          const result = compareSortValues(left, right);
+          if (result === 0) {
+            continue;
+          }
+          return (spec.reverse || options.reverse) ? -result : result;
+        }
+        return 0;
       });
 
       const start = options.offset;
