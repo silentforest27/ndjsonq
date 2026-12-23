@@ -184,7 +184,7 @@ function omitFromValue(value, fields) {
 
 function parseSortSpec(value) {
   const match = String(value).trim().match(
-    /^(.*?)(?:\s+|:)(asc|desc|ascending|descending)$/i
+    /^(.*?)(?:\s+|:)\s*(asc|desc|ascending|descending)$/i
   );
   if (match) {
     return {
@@ -751,7 +751,7 @@ async function run(argv) {
           if (result === 0) {
             continue;
           }
-          return (spec.reverse || options.reverse) ? -result : result;
+          return (spec.reverse !== options.reverse) ? -result : result;
         }
         return 0;
       });

@@ -63,6 +63,9 @@ ndjsonq --sort-by id data.ndjson
 # Sort matching records in descending order
 ndjsonq --sort-by 'score desc' data.ndjson
 
+# Sort matching records with colon syntax
+ndjsonq --sort-by 'id:desc' data.ndjson
+
 # Sort by multiple keys
 ndjsonq --sort-by 'score desc, id' data.ndjson
 
