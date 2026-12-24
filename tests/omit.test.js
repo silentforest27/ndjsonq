@@ -46,3 +46,11 @@ test('supports the --exclude alias', () => {
   assert.equal(result.status, 0);
   assert.equal(result.stdout, '{"id":1}\n');
 });
+
+test('omits multiple array elements with --omit', () => {
+  const input =
+    JSON.stringify({ items: [{ id: 1 }, { id: 2 }, { id: 3 }] }) + '\n';
+  const result = runCli(['--omit', 'items[0],items[1]'], input);
+  assert.equal(result.status, 0);
+  assert.equal(result.stdout, '{"items":[{"id":3}]}\n');
+});

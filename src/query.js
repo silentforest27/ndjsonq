@@ -136,37 +136,84 @@ function splitSelect(input) {
   return fields;
 }
 
-function removePath(target, segments) {
-  if (!segments || segments.length === 0 || target === null || typeof target !== 'object') {
+function removePaths(target, paths) {
+  if (!target || typeof target !== 'object' || !Array.isArray(paths) || paths.length === 0) {
     return;
   }
 
   if (Array.isArray(target)) {
-    const index = Number(segments[0]);
-    if (Number.isInteger(index) && index >= 0 && index < target.length) {
-      if (segments.length === 1) {
-        target.splice(index, 1);
-      } else {
-        removePath(target[index], segments.slice(1));
+    const childPathsByIndex = new Map();
+    const directIndices = [];
+    const wildcardPaths = [];
+
+    for (const path of paths) {
+      if (!Array.isArray(path) || path.length === 0) {
+        continue;
       }
-      return;
+
+      const index = Number(path[0]);
+      if (Number.isInteger(index) && index >= 0 && index < target.length) {
+        if (path.length === 1) {
+          directIndices.push(index);
+        } else {
+          if (!childPathsByIndex.has(index)) {
+            childPathsByIndex.set(index, []);
+          }
+          childPathsByIndex.get(index).push(path.slice(1));
+        }
+      } else {
+        wildcardPaths.push(path);
+      }
     }
 
-    for (const item of target) {
-      removePath(item, segments);
+    for (const [index, childPaths] of childPathsByIndex) {
+      if (index >= 0 && index < target.length) {
+        removePaths(target[index], childPaths);
+      }
+    }
+
+    if (wildcardPaths.length > 0) {
+      for (const item of target) {
+        removePaths(item, wildcardPaths);
+      }
+    }
+
+    const uniqueIndices = [...new Set(directIndices)].sort((left, right) => right - left);
+    for (const index of uniqueIndices) {
+      if (index >= 0 && index < target.length) {
+        target.splice(index, 1);
+      }
     }
     return;
   }
 
-  const head = segments[0];
-  if (!Object.prototype.hasOwnProperty.call(target, head)) {
-    return;
+  const childPathsByKey = new Map();
+  const directKeys = [];
+
+  for (const path of paths) {
+    if (!Array.isArray(path) || path.length === 0) {
+      continue;
+    }
+
+    const key = path[0];
+    if (path.length === 1) {
+      directKeys.push(key);
+    } else {
+      if (!childPathsByKey.has(key)) {
+        childPathsByKey.set(key, []);
+      }
+      childPathsByKey.get(key).push(path.slice(1));
+    }
   }
 
-  if (segments.length === 1) {
-    delete target[head];
-  } else {
-    removePath(target[head], segments.slice(1));
+  for (const key of directKeys) {
+    delete target[key];
+  }
+
+  for (const [key, childPaths] of childPathsByKey) {
+    if (Object.prototype.hasOwnProperty.call(target, key)) {
+      removePaths(target[key], childPaths);
+    }
   }
 }
 
@@ -176,9 +223,7 @@ function omitFromValue(value, fields) {
   }
 
   const clone = structuredClone(value);
-  for (const field of fields) {
-    removePath(clone, splitPath(field));
-  }
+  removePaths(clone, fields.map(splitPath));
   return clone;
 }
 
