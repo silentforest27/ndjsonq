@@ -703,17 +703,17 @@ async function run(argv) {
               ? outputValue
               : JSON.stringify(outputValue);
 
+          count += 1;
+
+          if (options.count) {
+            continue;
+          }
+
           if (options.unique && seen.has(outputKey)) {
             continue;
           }
           if (options.unique) {
             seen.add(outputKey);
-          }
-
-          count += 1;
-
-          if (options.count) {
-            continue;
           }
 
           if (sortSpecs.length > 0) {
