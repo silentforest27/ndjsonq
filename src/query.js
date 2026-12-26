@@ -228,7 +228,16 @@ function omitFromValue(value, fields) {
 }
 
 function parseSortSpec(value) {
-  const match = String(value).trim().match(
+  const trimmed = String(value).trim();
+
+  try {
+    parseExpression(trimmed);
+    return { expression: trimmed, reverse: false };
+  } catch (error) {
+    // The value is not a complete expression; it may end in a sort direction.
+  }
+
+  const match = trimmed.match(
     /^(.*?)(?:\s+|:)\s*(asc|desc|ascending|descending)$/i
   );
   if (match) {
@@ -237,7 +246,7 @@ function parseSortSpec(value) {
       reverse: /^desc/i.test(match[2])
     };
   }
-  return { expression: value, reverse: false };
+  return { expression: trimmed, reverse: false };
 }
 
 function compareSortValues(left, right) {
