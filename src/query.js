@@ -152,7 +152,10 @@ function removePaths(target, paths) {
       }
 
       const index = Number(path[0]);
-      if (Number.isInteger(index) && index >= 0 && index < target.length) {
+      if (Number.isInteger(index) && index >= 0) {
+        if (index >= target.length) {
+          continue;
+        }
         if (path.length === 1) {
           directIndices.push(index);
         } else {
