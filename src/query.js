@@ -151,9 +151,10 @@ function removePaths(target, paths) {
         continue;
       }
 
-      const index = Number(path[0]);
-      if (Number.isInteger(index) && index >= 0) {
-        if (index >= target.length) {
+      const rawIndex = String(path[0]);
+      const index = Number(rawIndex);
+      if (rawIndex.trim() !== '' && Number.isInteger(index)) {
+        if (index < 0 || index >= target.length) {
           continue;
         }
         if (path.length === 1) {
