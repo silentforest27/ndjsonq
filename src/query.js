@@ -714,7 +714,7 @@ async function run(argv) {
           const outputKey =
             options.raw && typeof outputValue === 'string'
               ? outputValue
-              : JSON.stringify(outputValue);
+              : JSON.stringify(sortJsonValue(outputValue));
 
           count += 1;
 
