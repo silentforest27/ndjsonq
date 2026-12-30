@@ -595,6 +595,10 @@ function sortJsonValue(value) {
   return value;
 }
 
+function jsonValue(value) {
+  return value === undefined ? null : value;
+}
+
 async function run(argv) {
   try {
     const { options, positionals } = parseArgs(argv);
@@ -713,7 +717,7 @@ async function run(argv) {
           const outputKey =
             options.raw && typeof outputValue === 'string'
               ? outputValue
-              : JSON.stringify(sortJsonValue(outputValue));
+              : JSON.stringify(sortJsonValue(jsonValue(outputValue)));
 
           count += 1;
 
@@ -753,7 +757,7 @@ async function run(argv) {
           if (options.array) {
             if (options.format === 'pretty') {
               const element = indentLines(
-                JSON.stringify(outputValue, null, jsonIndent),
+                JSON.stringify(jsonValue(outputValue), null, jsonIndent),
                 ' '.repeat(jsonIndent)
               );
               if (!arrayStarted) {
@@ -762,7 +766,7 @@ async function run(argv) {
                 process.stdout.write(`,\n${element}`);
               }
             } else {
-              const element = JSON.stringify(outputValue);
+              const element = JSON.stringify(jsonValue(outputValue));
               if (!arrayStarted) {
                 process.stdout.write(`[${element}`);
               } else {
@@ -777,8 +781,8 @@ async function run(argv) {
             } else {
               text =
                 options.format === 'pretty'
-                  ? JSON.stringify(outputValue, null, jsonIndent)
-                  : JSON.stringify(outputValue);
+                  ? JSON.stringify(jsonValue(outputValue), null, jsonIndent)
+                  : JSON.stringify(jsonValue(outputValue));
             }
             process.stdout.write(`${text}\n`);
           }
@@ -826,7 +830,7 @@ async function run(argv) {
           let text = '[';
           selected.forEach((value, index) => {
             const element = indentLines(
-              JSON.stringify(value, null, jsonIndent),
+              JSON.stringify(jsonValue(value), null, jsonIndent),
               spaces
             );
             text += index === 0 ? `\n${element}` : `,\n${element}`;
@@ -835,7 +839,7 @@ async function run(argv) {
           process.stdout.write(text);
         } else {
           process.stdout.write(
-            `[${selected.map((value) => JSON.stringify(value)).join(',')}]\n`
+            `[${selected.map((value) => JSON.stringify(jsonValue(value))).join(',')}]\n`
           );
         }
       } else {
@@ -846,8 +850,8 @@ async function run(argv) {
           } else {
             text =
               options.format === 'pretty'
-                ? JSON.stringify(value, null, jsonIndent)
-                : JSON.stringify(value);
+                ? JSON.stringify(jsonValue(value), null, jsonIndent)
+                : JSON.stringify(jsonValue(value));
           }
           process.stdout.write(`${text}\n`);
         }
