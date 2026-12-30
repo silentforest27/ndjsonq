@@ -1,4 +1,3 @@
-#!/usr/bin/env node
 'use strict';
 
 const fs = require('node:fs');
@@ -855,7 +854,11 @@ async function run(argv) {
       }
     } else if (options.array) {
       if (arrayStarted) {
-        process.stdout.write('\n]\n');
+        if (options.format === 'pretty') {
+          process.stdout.write('\n]\n');
+        } else {
+          process.stdout.write(']\n');
+        }
       } else {
         process.stdout.write('[]\n');
       }
