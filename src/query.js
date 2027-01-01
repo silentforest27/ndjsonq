@@ -582,17 +582,60 @@ function indentLines(text, prefix) {
 }
 
 function sortJsonValue(value) {
-  if (Array.isArray(value)) {
-    return value.map(sortJsonValue);
+  if (value === null || typeof value !== 'object') {
+    return value;
   }
-  if (value !== null && typeof value === 'object') {
-    const sorted = {};
-    for (const key of Object.keys(value).sort()) {
-      sorted[key] = sortJsonValue(value[key]);
+
+  const cache = new WeakMap();
+  const stack = [{ node: value, visited: false }];
+
+  while (stack.length > 0) {
+    const frame = stack.pop();
+    const node = frame.node;
+
+    if (node === null || typeof node !== 'object') {
+      continue;
     }
-    return sorted;
+
+    if (frame.visited) {
+      if (Array.isArray(node)) {
+        cache.set(
+          node,
+          node.map((item) =>
+            item !== null && typeof item === 'object'
+              ? cache.get(item)
+              : item
+          )
+        );
+      } else {
+        const sorted = {};
+        for (const key of Object.keys(node).sort()) {
+          const child = node[key];
+          sorted[key] =
+            child !== null && typeof child === 'object'
+              ? cache.get(child)
+              : child;
+        }
+        cache.set(node, sorted);
+      }
+      continue;
+    }
+
+    frame.visited = true;
+    stack.push(frame);
+
+    const children = Array.isArray(node)
+      ? node
+      : Object.values(node);
+    for (let i = children.length - 1; i >= 0; i -= 1) {
+      const child = children[i];
+      if (child !== null && typeof child === 'object') {
+        stack.push({ node: child, visited: false });
+      }
+    }
   }
-  return value;
+
+  return cache.get(value);
 }
 
 function jsonValue(value) {
